@@ -64,9 +64,19 @@ public class SlimeSimulation : MonoBehaviour
     public float maxMoveSpeed = 6f;      // 水平速度上限
     private Vector3 moveDir = Vector3.zero; // 目标水平方向（世界坐标，已归一化）
 
+    [Header("表面重构")]
+    [Tooltip("开=显示由粒子重建出的连续表面；关=隐藏表面，直接显示一个个 SPH 粒子")]
+    public bool surfaceReconstruction = true;
+    [Tooltip("关闭表面重构时，粒子小球的直径")]
+    public float particleSize = 0.13f;
+
     // ---- 渲染 ----
     private Mesh mesh;
     private Vector3[] meshVerts;
+    private MeshRenderer slimeRenderer;
+    private Mesh particleMesh;        // 用来画粒子的内置小球
+    private Material particleMat;
+    private Matrix4x4[] particleMatrices;
 
     void Awake()
     {
@@ -74,7 +84,33 @@ public class SlimeSimulation : MonoBehaviour
         InitParticles();
         BuildMesh();
         SetupMaterial();
+        InitParticleDisplay();
         if (autoJiggle) Jiggle();
+    }
+
+    // 初始化"关表面重构时用来画粒子"的资源（内置小球 + 实例化材质）
+    private void InitParticleDisplay()
+    {
+        slimeRenderer = GetComponent<MeshRenderer>();
+
+        // 内置球体 mesh；不同 Unity 版本资源名会变，取不到就退化用 CreatePrimitive 兜底
+        particleMesh = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
+        if (particleMesh == null)
+        {
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            particleMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+            DestroyImmediate(tmp);
+        }
+
+        Shader sh = Shader.Find("Universal Render Pipeline/Lit");
+        if (sh == null) sh = Shader.Find("Standard");
+        particleMat = new Material(sh);
+        particleMat.name = "SlimeParticle";
+        Color c = new Color(0.35f, 0.95f, 0.55f, 1f);
+        if (particleMat.HasProperty("_BaseColor")) particleMat.SetColor("_BaseColor", c);
+        particleMat.color = c;
+        particleMat.enableInstancing = true;
+        particleMatrices = new Matrix4x4[pos.Length];
     }
 
     // ---------- 1. 生成二十面体细分球 ----------
@@ -221,7 +257,29 @@ public class SlimeSimulation : MonoBehaviour
     void FixedUpdate()
     {
         Simulate(fixedDt);
-        UpdateMesh();
+        // 开着表面重构才需要把粒子同步到网格顶点；关掉时网格隐藏，无需更新
+        if (surfaceReconstruction)
+            UpdateMesh();
+    }
+
+    // 渲染：根据开关在"连续表面"和"SPH 粒子"之间切换
+    void LateUpdate()
+    {
+        if (slimeRenderer != null)
+            slimeRenderer.enabled = surfaceReconstruction;
+
+        if (surfaceReconstruction || particleMatrices == null || particleMesh == null)
+            return;
+
+        // 关闭表面重构：把每个粒子画成一个小球（GPU 实例化，162 个一次画完）
+        for (int i = 0; i < pos.Length; i++)
+        {
+            particleMatrices[i] = Matrix4x4.TRS(
+                pos[i],
+                Quaternion.identity,
+                Vector3.one * particleSize); // 内置 Sphere.fbx 直径为 1，缩放即直径
+        }
+        Graphics.DrawMeshInstanced(particleMesh, 0, particleMat, particleMatrices, pos.Length);
     }
 
     private void Simulate(float dt)
