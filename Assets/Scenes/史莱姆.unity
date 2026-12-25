@@ -159,10 +159,9 @@ MonoBehaviour:
   subdivisions: 2
   gravity: -12
   damping: 0.985
-  springStiffness: 0.55
-  shapeStiffness: 0.1
+  shapeStiffness: 0.008
+  shapeRestSpeed: 0.05
   viscosity: 0.18
-  densityStiffness: 0.2
   groundY: 0
   bounce: 0.08
   friction: 0.18
@@ -171,6 +170,16 @@ MonoBehaviour:
   fixedDt: 0.016666668
   moveForce: 26
   maxMoveSpeed: 6
+  surfaceReconstruction: 1
+  particleSize: 0.13
+  surfaceThreshold: 0.42
+  surfaceDetectRadius: 0.52
+  useDensityFieldSurface: 1
+  surfaceH: 0.52
+  surfaceCellSize: 0.18
+  surfaceIsoThreshold: 1
+  surfaceAnisotropic: 1
+  surfaceBlurPasses: 1
 --- !u!23 &308203695
 MeshRenderer:
   m_ObjectHideFlags: 0

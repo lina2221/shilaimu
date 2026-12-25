@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/史莱姆PBF.unity
+    guid: 3a22c584b260c0f4e8b6c08191621bb2
   m_configObjects: {}
